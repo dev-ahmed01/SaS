@@ -83,7 +83,8 @@ def _require_staff_permission(admin: AdminUser, request: Request) -> None:
         # Staff can read only the operational values needed by their assigned workflows.
         if method == "GET" and path == "/v1/settings/sponsorship-defaults" and role == "crm":
             return
-        if method == "GET" and path == "/v1/settings/field-options" and role in ("finance", "viewer"):
+        if (method == "GET" and path == "/v1/settings/field-options"
+                and role in ("finance", "viewer")):
             return
         raise HTTPException(status_code=403, detail="Admin permission required")
     if path.startswith(("/v1/prospects", "/v1/promoters",

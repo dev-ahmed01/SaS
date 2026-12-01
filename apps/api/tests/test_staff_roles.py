@@ -75,7 +75,8 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
         assert defaults.status_code==(200 if role=="crm" else 403)
         if role=="crm":
             assert defaults.json()=={"default_contribution_paise":50000}
-        assert client.get("/v1/settings/field-options").status_code==(200 if role in ("finance","viewer") else 403)
+        expected = 200 if role in ("finance", "viewer") else 403
+        assert client.get("/v1/settings/field-options").status_code == expected
         if role=="crm":
             assert client.post("/v1/payouts/quick",headers=csrf,json={}).status_code==403
             assert client.post("/v1/communication/campaigns",headers=csrf,json={}).status_code==403
