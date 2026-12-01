@@ -66,7 +66,7 @@ def auth_secret() -> str:
 
 def _require_staff_permission(admin: AdminUser, request: Request) -> None:
     """Enforce tenant staff privileges on the backend, never just in navigation."""
-    role = admin.role or "owner"
+    role = admin.role or "viewer"
     if role == "owner":
         return
     path = request.url.path
@@ -74,15 +74,18 @@ def _require_staff_permission(admin: AdminUser, request: Request) -> None:
     if path in ("/v1/auth/session", "/v1/auth/logout"):
         return
     if path.startswith("/v1/auth/users"):
-        raise HTTPException(status_code=403, detail="Owner permission required")
+        raise HTTPException(status_code=403, detail="Admin permission required")
     if path.startswith("/v1/dashboard"):
         if method == "GET":
             return
         raise HTTPException(status_code=403, detail="Read-only dashboard")
     if path.startswith("/v1/settings"):
-        if method == "GET":
+        # Staff can read only the operational values needed by their assigned workflows.
+        if method == "GET" and path == "/v1/settings/sponsorship-defaults" and role == "crm":
             return
-        raise HTTPException(status_code=403, detail="Only owners may change settings")
+        if method == "GET" and path == "/v1/settings/field-options" and role in ("finance", "viewer"):
+            return
+        raise HTTPException(status_code=403, detail="Admin permission required")
     if path.startswith(("/v1/prospects", "/v1/promoters",
                         "/v1/prospect-stages", "/v1/sponsor-otp")):
         if role == "crm" or method == "GET" and role in (
@@ -278,7 +281,7 @@ def list_staff(
 ) -> list[StaffRead]:
     admin = context[0]
     if admin.role != "owner":
-        raise HTTPException(status_code=403, detail="Owner permission required")
+        raise HTTPException(status_code=403, detail="Admin permission required")
     rows = database.scalars(select(AdminUser).where(
         AdminUser.organization_id == admin.organization_id,
     ).order_by(AdminUser.email).limit(200)).all()
@@ -295,7 +298,7 @@ def add_staff(
 ) -> StaffRead:
     admin = context[0]
     if admin.role != "owner":
-        raise HTTPException(status_code=403, detail="Owner permission required")
+        raise HTTPException(status_code=403, detail="Admin permission required")
     count = database.scalar(select(func.count(AdminUser.id)).where(
         AdminUser.organization_id == admin.organization_id,
     )) or 0
@@ -333,7 +336,7 @@ def update_staff(
 ) -> StaffRead:
     admin = context[0]
     if admin.role != "owner":
-        raise HTTPException(status_code=403, detail="Owner permission required")
+        raise HTTPException(status_code=403, detail="Admin permission required")
     user = database.scalars(select(AdminUser).where(
         AdminUser.id == staff_id,
         AdminUser.organization_id == admin.organization_id,
@@ -350,7 +353,7 @@ def update_staff(
             AdminUser.role == "owner", AdminUser.is_active.is_(True),
         )) or 0
         if owners < 2:
-            raise HTTPException(status_code=409, detail="At least one active owner required")
+            raise HTTPException(status_code=409, detail="At least one active admin required")
     before = {"role":user.role, "is_active":user.is_active}
     user.role = payload.role
     user.is_active = payload.is_active

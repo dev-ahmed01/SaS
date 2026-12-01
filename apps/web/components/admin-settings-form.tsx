@@ -82,7 +82,7 @@ export function AdminSettingsForm(){
     {loading&&<p role="status">Loading settings…</p>}
     {!loading&&!form&&<p role="alert">{error||"Settings unavailable."}</p>}
     {form&&current&&<form onSubmit={submit}>
-      {role!=="owner"&&<p className="crm-muted">Read-only settings. Owners can save changes.</p>}
+      {role!=="owner"&&<p className="crm-muted">Only admins can access organisation settings.</p>}
       <fieldset className="settings-fieldset" disabled={role!=="owner"}>
       <div className="form-grid">
         <label className="field"><span className="field-label">Default monthly contribution (₹)</span><input type="number" min={current.default_contribution_paise<25000?"0.01":"250"}

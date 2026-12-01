@@ -44,3 +44,17 @@ test("password visibility is reversible without submitting login",()=>{
   assert.match(login,/aria-label=\{showPassword\?"Hide password":"Show password"\}/);
   assert.match(login,/className="login-password-toggle" type="button"/);
 });
+
+
+test("Settings navigation and direct routes require the Admin role",()=>{
+  const shell=read("../components/app-shell.tsx");
+  for(const role of ["crm","finance","messaging","viewer"]){
+    const row=shell.split("\n").find(line=>line.trim().startsWith(role+':['));
+    assert.ok(row);
+    assert.doesNotMatch(row,/"settings"/);
+  }
+  assert.match(shell,/owner:\[[^\n]+"settings"/);
+  assert.match(read("../app/[module]/[[...view]]/page.tsx"),/requireAdminSession\(module==="settings"\)/);
+  assert.match(read("../lib/admin-guard.ts"),/adminOnly && role !== "owner"\) redirect\("\/dashboard"\)/);
+  assert.match(read("../components/team-access.tsx"),/Admin — full access/);
+});

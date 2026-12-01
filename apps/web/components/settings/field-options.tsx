@@ -154,6 +154,6 @@ export function FieldOptions({csrf,role}:{csrf:string;role:string}){
       <button type="submit" className="btn btn-primary"
         disabled={busy||newLabel.trim().length<2}>Add option</button>
     </form>}
-    {!owner&&<p className="crm-muted">Only an owner can change field options.</p>}
+    {!owner&&<p className="crm-muted">Only an admin can change field options.</p>}
   </section>;
 }

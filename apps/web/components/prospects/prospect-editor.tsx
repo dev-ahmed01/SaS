@@ -75,7 +75,7 @@ export function ProspectEditor({initial,onSaved,onCancel}:{
   useEffect(()=>{
     if(initial)return;
     let active=true;
-    fetch("/api/admin/settings",{cache:"no-store"})
+    fetch("/api/admin/sponsorship-defaults",{cache:"no-store"})
       .then(async r=>{if(!r.ok)throw Error();return r.json();})
       .then(data=>{
         if(!active)return;

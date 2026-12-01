@@ -18,7 +18,7 @@ export default async function ModuleRoute({params}:{params:Promise<{module:strin
   const target=view?.[0]??(module==="communication"?"compose":
     ["prospects","promoters"].includes(module)?"all":"add");
   if(!valid[module]?.includes(target) || (view && view.length!==1))notFound();
-  await requireAdminSession();
+  await requireAdminSession(module==="settings");
   if(module==="reminders") redirect("/communication");
   if(module==="communication"&&target==="automations") redirect("/communication/templates");
   return <ModuleWorkspace module={module} view={target}/>;

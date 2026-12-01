@@ -45,6 +45,7 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
     client=system
     owner=login(client,"owner@foundation.org","synthetic-owner-password-long")
     assert client.get("/v1/auth/session").json()["role"]=="owner"
+    assert client.get("/v1/settings").status_code==200
     credentials=[
         ("crm","crm@foundation.org"),("finance","finance@foundation.org"),
         ("messaging","messages@foundation.org"),("viewer","viewer@foundation.org"),
@@ -68,7 +69,13 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
         assert client.get("/v1/dashboard/overview").status_code==200
         assert client.get("/v1/prospects").status_code==200
         assert client.get("/v1/auth/users").status_code==403
+        assert client.get("/v1/settings").status_code==403
         assert client.patch("/v1/settings",headers=csrf,json={}).status_code==403
+        defaults=client.get("/v1/settings/sponsorship-defaults")
+        assert defaults.status_code==(200 if role=="crm" else 403)
+        if role=="crm":
+            assert defaults.json()=={"default_contribution_paise":50000}
+        assert client.get("/v1/settings/field-options").status_code==(200 if role in ("finance","viewer") else 403)
         if role=="crm":
             assert client.post("/v1/payouts/quick",headers=csrf,json={}).status_code==403
             assert client.post("/v1/communication/campaigns",headers=csrf,json={}).status_code==403

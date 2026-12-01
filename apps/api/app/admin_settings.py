@@ -82,6 +82,19 @@ def read_settings(
     return settings_body(row)
 
 
+@router.get("/sponsorship-defaults")
+def read_sponsorship_defaults(
+    response: Response,
+    context: Annotated[tuple[AdminUser, AdminSession, str], Depends(get_admin)],
+    database: Annotated[Session, Depends(db_session)],
+) -> dict:
+    row = database.get(OrganizationSettings, context[0].organization_id)
+    if row is None:
+        raise HTTPException(status_code=404, detail="Organization settings not provisioned")
+    response.headers["Cache-Control"] = "no-store"
+    return {"default_contribution_paise": row.default_contribution_paise}
+
+
 @router.patch("")
 def update_settings(
     patch: SettingsPatch, response: Response,
@@ -249,7 +262,7 @@ def read_field_options(
         OrganizationFieldOption.organization_id == admin.organization_id,
         OrganizationFieldOption.field_key == field_key,
     )
-    if not include_inactive:
+    if not include_inactive or admin.role != "owner":
         query = query.where(OrganizationFieldOption.is_active.is_(True))
     rows = database.scalars(
         query.order_by(OrganizationFieldOption.sort_order,

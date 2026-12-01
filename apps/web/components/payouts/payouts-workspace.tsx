@@ -148,7 +148,7 @@ export function PayoutAdd(){
               <button type="button" className="text-action"
                 onClick={()=>setPurposeRetry(x=>x+1)}>Retry</button></span>}
             {!purposeLoading&&!purposeError&&!purposeOptions.length&&
-              <span className="crm-muted">No active purposes. An owner can add choices in Settings.</span>}
+              <span className="crm-muted">No active purposes. An admin can add choices in Settings.</span>}
           </label>
         </div>
       </div>

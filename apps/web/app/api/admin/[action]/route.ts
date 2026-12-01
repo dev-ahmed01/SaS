@@ -3,12 +3,13 @@ import { isIP } from "node:net";
 import { NextRequest, NextResponse } from "next/server";
 import { backendOrigin } from "../../../../lib/admin-backend";
 
-type Action = "login" | "logout" | "session" | "settings" | "automation" | "users";
+type Action = "login" | "logout" | "session" | "settings" | "sponsorship-defaults" | "automation" | "users";
 const allowed: Record<Action, { method: string; path: string }> = {
   login: {method: "POST", path: "/v1/auth/login"},
   logout: {method: "POST", path: "/v1/auth/logout"},
   session: {method: "GET", path: "/v1/auth/session"},
   settings: {method: "GET,PATCH", path: "/v1/settings"},
+  "sponsorship-defaults": {method: "GET", path: "/v1/settings/sponsorship-defaults"},
   automation: {method: "POST", path: "/v1/settings/automation"},
   users: {method: "GET,POST", path: "/v1/auth/users"},
 };

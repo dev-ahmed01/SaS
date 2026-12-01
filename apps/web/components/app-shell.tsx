@@ -18,11 +18,13 @@ const navigation: { name: string; href: string; icon: IconName }[] = [
 
 const roleModules: Record<string,string[]> = {
   owner:["dashboard","prospects","promoters","collections","payouts","communication","settings"],
-  crm:["dashboard","prospects","promoters","settings"],
-  finance:["dashboard","prospects","collections","payouts","settings"],
-  messaging:["dashboard","prospects","communication","settings"],
-  viewer:["dashboard","prospects","promoters","collections","payouts","communication","settings"],
+  crm:["dashboard","prospects","promoters"],
+  finance:["dashboard","prospects","collections","payouts"],
+  messaging:["dashboard","prospects","communication"],
+  viewer:["dashboard","prospects","promoters","collections","payouts","communication"],
 };
+
+const roleLabels: Record<string,string> = {owner:"Admin",crm:"CRM",finance:"Finance",messaging:"Messaging",viewer:"Viewer"};
 
 const ShellMounted = createContext(false);
 
@@ -145,7 +147,7 @@ function AppShellFrame({children}:{children:React.ReactNode}) {
           aria-label="Admin account" aria-expanded={profileOpen} aria-controls="admin-profile-actions"
           onClick={()=>setProfileOpen(open=>!open)}>
           <span className="avatar">A</span>
-          <span className="account-copy"><strong>Admin</strong><small>Masjid Management</small></span>
+          <span className="account-copy"><strong>{roleLabels[role??""]??"Account"}</strong><small>Masjid Management</small></span>
           <Icon name="chevron-down" size={17} className="profile-chevron"/>
         </button>
         {profileOpen&&<div className="admin-profile-menu" id="admin-profile-actions" aria-label="Admin actions">

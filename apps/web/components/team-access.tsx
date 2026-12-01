@@ -6,7 +6,7 @@ type StaffRole="owner"|"crm"|"finance"|"messaging"|"viewer";
 type Staff={id:string;email:string;role:StaffRole;is_active:boolean;created_at:string};
 const roles:StaffRole[]=["owner","crm","finance","messaging","viewer"];
 const labels:Record<StaffRole,string>={
-  owner:"Owner — full access",
+  owner:"Admin — full access",
   crm:"CRM — prospects and promoters",
   finance:"Finance — collections and payouts",
   messaging:"Messaging — campaigns and reminders",
@@ -76,7 +76,7 @@ export function TeamAccess({csrf}:{csrf:string}){
         }),
       });
       if(!res.ok)throw Error(res.status===409
-        ?"This change would remove the last active owner, or cannot change your own role."
+        ?"This change would remove the last active admin, or cannot change your own role."
         :"Staff permissions could not be updated.");
       await refresh();setNotice("Staff permissions updated. Deactivated accounts lose active sessions.");
     }catch(e){setError(e instanceof Error?e.message:"Unable to update staff.");}
@@ -85,7 +85,7 @@ export function TeamAccess({csrf}:{csrf:string}){
   return <section className="content-panel team-access" aria-label="Staff access management">
     <h2>Staff access</h2>
     <p className="panel-description">Create separate accounts for CRM, finance, messaging
-      and read-only staff. Only owners can manage access. Passwords are never shown again.</p>
+      and read-only staff. Only admins can manage access. Passwords are never shown again.</p>
     <form onSubmit={create} className="team-create-form">
       <div className="form-grid">
         <label className="field"><span className="field-label">Staff email *</span>
