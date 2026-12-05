@@ -39,7 +39,7 @@ REQUIRED_TABLES = (
     "saasyto_campaign_runs",
     "saasyto_campaign_recipients",
 )
-EXPECTED_MIGRATION = "0027_field_options"
+EXPECTED_MIGRATION = "0028_staff_deletion"
 
 
 def validate_restored_target(raw_url: str, *, app_env: str, approved_name: str):
