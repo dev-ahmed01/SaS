@@ -25,14 +25,14 @@ test("Settings hides field management and approved payout choices remain availab
 test("Finance can view prospects but not modify them or access Settings",async({page})=>{
   const session=await (await page.request.get("/api/admin/session")).json();
   const headers={"X-CSRF-Token":session.csrf_token,Origin:new URL(page.url()).origin};
-  const email="finance-"+crypto.randomUUID()+"@example.test";
+  const email="finance-"+crypto.randomUUID()+"@foundation.org";
   const password="synthetic-finance-password-123";
   const staff=await page.request.post("/api/admin/users",{headers,data:{email,password,role:"finance"}});
-  expect(staff.status()).toBe(201);
+  expect(staff.status(),await staff.text()).toBe(201);
   const prospect=await page.request.post("/api/admin/prospects",{headers,data:{
     full_name:"Read Only Sponsor",mobile_number:"+919876540099",
   }});
-  expect(prospect.status()).toBe(201);
+  expect(prospect.status(),await prospect.text()).toBe(201);
   const id=(await prospect.json()).id;
   const logout=await page.request.post("/api/admin/logout",{headers});
   expect(logout.status()).toBe(200);

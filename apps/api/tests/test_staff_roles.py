@@ -92,7 +92,9 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
             url="/v1/prospects/"+person_id
             assert client.get(url).status_code==200
             assert client.get(url+"/activity").status_code==200
-            assert client.patch(url,headers=csrf,json={"version":1,"full_name":"Changed"}).status_code==403
+            assert client.patch(url, headers=csrf, json={
+                "version": 1, "full_name": "Changed",
+            }).status_code == 403
             assert client.delete(url,headers={**csrf,"If-Match":"1"}).status_code==403
             for endpoint in ("followups","stage","permanent-delete","otp/request","restore"):
                 assert client.post(url+"/"+endpoint,headers=csrf,json={}).status_code==403
