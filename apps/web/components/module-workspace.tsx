@@ -79,11 +79,11 @@ function Settings() {
   </AppShell>;
 }
 
-export function ModuleWorkspace({module,view="add"}:{module:string;view?:string}) {
+export function ModuleWorkspace({module,view="add",prospectReadOnly=false}:{module:string;view?:string;prospectReadOnly?:boolean}) {
   if(module==="dashboard"&&view==="add") return <Dashboard/>;
   if(module==="settings"&&view==="add") return <Settings/>;
   if(module==="communication" && ["compose","campaigns","templates"].includes(view)) return <CommunicationWorkspace view={view as "compose"|"campaigns"|"templates"}/>;
-  if(module==="prospects" && ["add","inactive","active","all","stages"].includes(view)) return <ProspectsWorkspace view={view as "add"|"inactive"|"active"|"all"|"stages"}/>;
+  if(module==="prospects" && ["add","inactive","active","all","stages"].includes(view)) return <ProspectsWorkspace view={view as "add"|"inactive"|"active"|"all"|"stages"} readOnly={prospectReadOnly}/>;
   if(module==="promoters" && ["add","active","inactive","all"].includes(view)) return <PromotersWorkspace view={view as "add"|"active"|"inactive"|"all"}/>;
   if(module==="collections" && view==="add") return <AppShell><div className="finance-tabs"><ModuleTabs current={view} tabs={definitions.collections.tabs}/></div><ManualCollections/></AppShell>;
   if(module==="collections" && ["active","all"].includes(view)) return <AppShell><div className="finance-tabs"><ModuleTabs current={view} tabs={definitions.collections.tabs}/></div><CollectionsAllWorkspace activeOnly={view==="active"}/></AppShell>;

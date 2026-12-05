@@ -10,6 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.accounting import router as accounting_router
+from app.admin_settings import operational_router
 from app.admin_settings import router as settings_router
 from app.auth import router as auth_router
 from app.collections import router as collections_router
@@ -41,6 +42,7 @@ def _expected_migration_heads() -> set[str]:
     return set(ScriptDirectory.from_config(config).get_heads())
 app.include_router(auth_router)
 app.include_router(settings_router)
+app.include_router(operational_router)
 app.include_router(prospect_bulk_router)
 app.include_router(prospects_router)
 app.include_router(sponsor_otp_router)

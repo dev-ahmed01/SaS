@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { ProspectDetails } from "../../../components/prospects/prospect-details";
 import { ProspectsWorkspace } from "../../../components/prospects/prospects-workspace";
 import { requireAdminSession } from "../../../lib/admin-guard";
@@ -15,9 +15,11 @@ export async function generateMetadata({params}:{params:Promise<{id:string}>}){
 export default async function ProspectDetailPage({params}:{params:Promise<{id:string}>}){
   const {id}=await params;
   if(!sections.has(id)&&!UUID.test(id))notFound();
-  await requireAdminSession();
+  const role=await requireAdminSession();
+  const readOnly=role!=="owner"&&role!=="crm";
   if(sections.has(id)){
-    return <ProspectsWorkspace view={id as "add"|"all"|"active"|"inactive"|"stages"|"bulk"}/>;
+    if(readOnly&&["add","stages","bulk"].includes(id))redirect("/prospects");
+    return <ProspectsWorkspace view={id as "add"|"all"|"active"|"inactive"|"stages"|"bulk"} readOnly={readOnly}/>;
   }
-  return <ProspectDetails id={id}/>;
+  return <ProspectDetails id={id} readOnly={readOnly}/>;
 }

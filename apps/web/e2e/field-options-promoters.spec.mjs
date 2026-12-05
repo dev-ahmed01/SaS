@@ -10,31 +10,57 @@ async function signIn(page){
 }
 test.beforeEach(async({page})=>signIn(page));
 
-test("Owner edits payout purpose options in the existing Settings module",async({page})=>{
+test("Settings hides field management and approved payout choices remain available",async({page})=>{
   await page.goto("/settings");
-  const section=page.getByRole("region",{name:"Field Options"});
-  await expect(section.getByRole("heading",{name:"Manage field options"})).toBeVisible();
-  await expect(section.getByRole("heading",{name:"Payout purpose"})).toBeVisible();
-  const label="Synthetic Office Equipment "+(Date.now()%1000000);
-  await section.getByRole("textbox",{name:"Add a payout purpose"}).fill(label);
-  await section.getByRole("button",{name:"Add option"}).click();
-  await expect(section.getByText(label,{exact:true})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Organisation Settings"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"Manage field options"})).toHaveCount(0);
   await page.goto("/payouts");
   const purpose=page.getByRole("combobox",{name:"Payout purpose"});
   await expect(purpose).toBeVisible();
-  await expect(page.getByRole("textbox",{name:"Payout purpose"})).toHaveCount(0);
-  await expect(purpose.locator("option",{hasText:label})).toHaveCount(1);
-  await purpose.selectOption({label});
+  await expect(purpose.locator("option",{hasText:"Rent"})).toHaveCount(1);
+  await purpose.selectOption({label:"Rent"});
   await expect(purpose).not.toHaveValue("");
+});
+
+test("Finance can view prospects but not modify them or access Settings",async({page})=>{
+  const session=await (await page.request.get("/api/admin/session")).json();
+  const headers={"X-CSRF-Token":session.csrf_token,Origin:new URL(page.url()).origin};
+  const email="finance-"+crypto.randomUUID()+"@example.test";
+  const password="synthetic-finance-password-123";
+  const staff=await page.request.post("/api/admin/users",{headers,data:{email,password,role:"finance"}});
+  expect(staff.status()).toBe(201);
+  const prospect=await page.request.post("/api/admin/prospects",{headers,data:{
+    full_name:"Read Only Sponsor",mobile_number:"+919876540099",
+  }});
+  expect(prospect.status()).toBe(201);
+  const id=(await prospect.json()).id;
+  const logout=await page.request.post("/api/admin/logout",{headers});
+  expect(logout.status()).toBe(200);
+  await page.goto("/login");
+  await page.getByRole("textbox",{name:"Email address"}).fill(email);
+  await page.getByLabel("Password",{exact:true}).fill(password);
+  await page.getByRole("button",{name:"Sign In"}).click();
+  await expect(page).toHaveURL(/\\/dashboard$/);
+  await page.goto("/prospects");
+  await expect(page.getByRole("heading",{name:"All Prospects"})).toBeVisible();
+  await expect(page.getByRole("link",{name:"Add Prospects",exact:true})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Import prospects"})).toHaveCount(0);
+  await expect(page.getByRole("button",{name:"Export all results"})).toHaveCount(0);
+  await expect(page.getByRole("link",{name:"Stages",exact:true})).toHaveCount(0);
+  for(const path of ["add","bulk","stages"]){
+    await page.goto("/prospects/"+path);
+    await expect(page).toHaveURL(/\\/prospects$/);
+  }
+  await page.goto("/prospects/"+id);
+  await expect(page.getByRole("heading",{name:"Read Only Sponsor"})).toBeVisible();
+  for(const name of ["Edit details","Mark Active","Log follow-up","Delete prospect"]){
+    await expect(page.getByRole("button",{name,exact:true})).toHaveCount(0);
+  }
   await page.goto("/settings");
-  await expect(section.getByText(label,{exact:true})).toBeVisible();
-  const item=section.locator(".field-option-item").filter({hasText:label});
-  page.once("dialog",dialog=>dialog.accept());
-  await item.getByRole("button",{name:"Deactivate"}).click();
-  await expect(item.getByText(/Inactive/)).toBeVisible();
-  await page.goto("/payouts");
-  await expect(page.getByRole("combobox",{name:"Payout purpose"})
-    .locator("option",{hasText:label})).toHaveCount(0);
+  await expect(page).toHaveURL(/\\/dashboard$/);
+  expect((await page.request.get("/api/admin/settings")).status()).toBe(403);
+  expect((await page.request.get("/api/admin/settings/field-options")).status()).toBe(403);
+  expect((await page.request.get("/api/admin/payouts/purpose-options")).status()).toBe(200);
 });
 
 test("Redesigned promoter profile remains editable and has aligned assignment cards",async({page,isMobile})=>{

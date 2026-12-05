@@ -80,13 +80,15 @@ def _require_staff_permission(admin: AdminUser, request: Request) -> None:
             return
         raise HTTPException(status_code=403, detail="Read-only dashboard")
     if path.startswith("/v1/settings"):
-        # Staff can read only the operational values needed by their assigned workflows.
-        if method == "GET" and path == "/v1/settings/sponsorship-defaults" and role == "crm":
-            return
-        if (method == "GET" and path == "/v1/settings/field-options"
-                and role in ("finance", "viewer")):
-            return
         raise HTTPException(status_code=403, detail="Admin permission required")
+    if path == "/v1/prospects/sponsorship-defaults":
+        if method == "GET" and role == "crm":
+            return
+        raise HTTPException(status_code=403, detail="Insufficient staff permissions")
+    if path == "/v1/payouts/purpose-options":
+        if method == "GET" and role in ("finance", "viewer"):
+            return
+        raise HTTPException(status_code=403, detail="Insufficient staff permissions")
     if path.startswith(("/v1/prospects", "/v1/promoters",
                         "/v1/prospect-stages", "/v1/sponsor-otp")):
         if role == "crm" or method == "GET" and role in (

@@ -27,7 +27,7 @@ function Tile({label,children}:{label:string;children:React.ReactNode}){
   return <div className="crm-summary-tile"><span className="crm-muted">{label}</span>
     <strong>{children}</strong></div>;
 }
-export function ProspectDetails({id}:{id:string}){
+export function ProspectDetails({id,readOnly=false}:{id:string;readOnly?:boolean}){
   const [record,setRecord]=useState<Prospect|null>(null);
   const loadedId=useRef<string|null>(null);
   const [activity,setActivity]=useState<Activity[]>([]);
@@ -70,7 +70,7 @@ export function ProspectDetails({id}:{id:string}){
     return()=>controller.abort();
   },[load,revision,id]);
   async function permanentlyDelete(){
-    if(!record||busy)return;
+    if(readOnly||!record||busy)return;
     setBusy(true);setError("");
     try{
       const session=await fetch("/api/admin/session",{cache:"no-store"});
@@ -120,7 +120,7 @@ export function ProspectDetails({id}:{id:string}){
                 <span> · {formatCRMDate(noticeRecord.attempted_at)}</span>}
             </p>}
         </div>
-        <div className="prospect-hero-actions">
+        {!readOnly&&<div className="prospect-hero-actions">
           {!record.archived_at&&<button type="button" className="btn btn-secondary"
             onClick={()=>setEditing(v=>!v)} aria-expanded={editing}>
             <Icon name="pencil" size={16}/> {editing?"Close edit":"Edit details"}
@@ -131,7 +131,7 @@ export function ProspectDetails({id}:{id:string}){
             onClick={()=>setStageOpen(true)}>
             {record.crm_stage==="active"?"Mark Inactive":"Mark Active"}
           </button>
-        </div>
+        </div>}
       </header>
       <div className="prospect-overview-metrics" aria-label="Prospect overview">
         <div className="prospect-overview-metric is-primary">
@@ -160,13 +160,13 @@ export function ProspectDetails({id}:{id:string}){
             <small>Based on saved CRM follow-ups</small></div>
         </div>
       </div>
-      <section className="crm-detail-card crm-followup-wide">
+      {!readOnly&&<section className="crm-detail-card crm-followup-wide">
         <FollowUpLog prospect={record} onSaved={refresh}/>
-      </section>
+      </section>}
       <div className="crm-redesign-columns">
         <section className="crm-detail-card">
           <div className="crm-panel-heading"><h2><Icon name="users" size={20}/> Personal details</h2></div>
-          {editing?<ProspectEditor initial={record}
+          {!readOnly&&editing?<ProspectEditor initial={record}
             onCancel={()=>setEditing(false)} onSaved={()=>{setEditing(false);refresh();}}/>:
             <div className="crm-overview-grid">
               <Tile label="Full name">{record.full_name}</Tile>
@@ -200,15 +200,15 @@ export function ProspectDetails({id}:{id:string}){
           {entries.length===0&&<p className="crm-muted">No recorded activity of this type.</p>}
         </section>
       </div>
-      <div className="crm-redesign-actions prospect-danger-footer" aria-label="Additional prospect actions">
+      {!readOnly&&<div className="crm-redesign-actions prospect-danger-footer" aria-label="Additional prospect actions">
         <button type="button" className="btn btn-secondary crm-danger-btn"
           onClick={()=>setDeleteOpen(true)}>
           <Icon name="trash" size={17}/> Delete prospect</button>
-      </div>
+      </div>}
     </>}
-    {stageOpen&&record&&<StageDialog prospect={record} onClose={()=>setStageOpen(false)}
+    {!readOnly&&stageOpen&&record&&<StageDialog prospect={record} onClose={()=>setStageOpen(false)}
       onChanged={message=>{setStageOpen(false);setActivationNotice(message??"");refresh();}}/>}
-    {deleteOpen&&record&&<div className="crm-dialog-scrim">
+    {!readOnly&&deleteOpen&&record&&<div className="crm-dialog-scrim">
       <section className="crm-dialog" role="dialog" aria-modal="true"
         aria-label="Confirm permanent prospect deletion">
         <h2>Are you sure you want to delete this prospect?</h2>

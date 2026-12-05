@@ -9,7 +9,7 @@ const allowed: Record<Action, { method: string; path: string }> = {
   logout: {method: "POST", path: "/v1/auth/logout"},
   session: {method: "GET", path: "/v1/auth/session"},
   settings: {method: "GET,PATCH", path: "/v1/settings"},
-  "sponsorship-defaults": {method: "GET", path: "/v1/settings/sponsorship-defaults"},
+  "sponsorship-defaults": {method: "GET", path: "/v1/prospects/sponsorship-defaults"},
   automation: {method: "POST", path: "/v1/settings/automation"},
   users: {method: "GET,POST", path: "/v1/auth/users"},
 };

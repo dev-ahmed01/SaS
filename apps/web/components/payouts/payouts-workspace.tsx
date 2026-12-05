@@ -52,7 +52,7 @@ export function PayoutAdd(){
   useEffect(()=>{
     const controller=new AbortController();
     setPurposeLoading(true);setPurposeError("");
-    fetch("/api/admin/settings/field-options?field_key=payout_purpose&include_inactive=false",{
+    fetch("/api/admin/payouts/purpose-options",{
       cache:"no-store",signal:controller.signal,
     }).then(async response=>{
       if(!response.ok)throw Error("Purpose options could not be loaded.");
@@ -148,7 +148,7 @@ export function PayoutAdd(){
               <button type="button" className="text-action"
                 onClick={()=>setPurposeRetry(x=>x+1)}>Retry</button></span>}
             {!purposeLoading&&!purposeError&&!purposeOptions.length&&
-              <span className="crm-muted">No active purposes. An admin can add choices in Settings.</span>}
+              <span className="crm-muted">No active purposes. Contact the administrator.</span>}
           </label>
         </div>
       </div>

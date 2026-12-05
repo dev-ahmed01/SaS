@@ -14,7 +14,7 @@ const money=(paise:number)=>(paise/100).toLocaleString("en-IN",{
 });
 const displayDate=formatCRMDate;
 
-export function ProspectList({view}:{view:"all"|"active"|"inactive"}){
+export function ProspectList({view,readOnly=false}:{view:"all"|"active"|"inactive";readOnly?:boolean}){
   const [search,setSearch]=useState("");
   const [q,setQ]=useState("");
   const [offset,setOffset]=useState(0);
@@ -91,7 +91,7 @@ export function ProspectList({view}:{view:"all"|"active"|"inactive"}){
         {search&&<button type="button" className="crm-directory-clear"
           onClick={()=>setSearch("")}>Clear search</button>}
       </div>
-      <div className="crm-list-actions prospect-toolbar-actions">
+      {!readOnly&&<div className="crm-list-actions prospect-toolbar-actions">
         {view==="all"&&<Link href="/prospects/bulk" className="btn btn-secondary btn-compact">
           <Icon name="upload" size={16}/> Import prospects
         </Link>}
@@ -99,7 +99,7 @@ export function ProspectList({view}:{view:"all"|"active"|"inactive"}){
           onClick={()=>void exportFullView()}>
           <Icon name="download" size={16}/> {exporting?"Exporting…":"Export all results"}
         </button>
-      </div>
+      </div>}
     </div>
     {error&&<p role="alert" className="form-error">{error}</p>}
     {exportProgress&&<p role="status" className="crm-muted">{exportProgress}</p>}
@@ -115,8 +115,8 @@ export function ProspectList({view}:{view:"all"|"active"|"inactive"}){
           :!page||page.items.length===0?<tr><td colSpan={view==="all"?10:11}>
             <div className="crm-list-empty"><Icon name="users" size={29}/>
               <h2>{view==="inactive"?"No inactive prospects":view==="active"?"No active prospects":"No prospects yet"}</h2>
-              <p>{q?"Try another search.":view==="all"?"Add a prospect to begin.":"Stage changes will appear here."}</p>
-              {view==="all"&&<Link href="/prospects/add" className="btn btn-primary">Add Prospect</Link>}
+              <p>{q?"Try another search.":view==="all"?(readOnly?"No records to display.":"Add a prospect to begin."):"Stage changes will appear here."}</p>
+              {!readOnly&&view==="all"&&<Link href="/prospects/add" className="btn btn-primary">Add Prospect</Link>}
             </div>
           </td></tr>
           :page.items.map(p=><tr key={p.id} className={p.archived_at?"is-archived":""}>

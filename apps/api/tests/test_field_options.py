@@ -194,7 +194,11 @@ def test_role_and_cross_tenant_options_are_restricted(system):
                         }).status_code == 404
     finance_csrf = login(client, "finance@foundation.org",
                          "finance-test-password-long")
-    assert len(options(client)) == 7
+    assert client.get("/v1/settings/field-options").status_code == 403
+    choices = client.get("/v1/payouts/purpose-options")
+    assert choices.status_code == 200
+    assert len(choices.json()["items"]) == 7
+    assert all(row["is_active"] for row in choices.json()["items"])
     assert client.post("/v1/settings/field-options", headers=finance_csrf, json={
         "field_key": "payout_purpose", "label": "Staff created",
     }).status_code == 403

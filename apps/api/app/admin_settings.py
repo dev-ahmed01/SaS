@@ -26,6 +26,7 @@ from app.sponsorship_policy import (
 )
 
 router = APIRouter(prefix="/v1/settings", tags=["Admin settings"])
+operational_router = APIRouter(tags=["Operational choices"])
 
 # Changing the primary timezone/currency is a migration decision, not a routine setting.
 # Their *values* are persisted in PostgreSQL, not hardcoded into accounting rules.
@@ -82,6 +83,7 @@ def read_settings(
     return settings_body(row)
 
 
+@operational_router.get("/v1/prospects/sponsorship-defaults")
 @router.get("/sponsorship-defaults")
 def read_sponsorship_defaults(
     response: Response,
@@ -270,6 +272,17 @@ def read_field_options(
     ).all()
     response.headers["Cache-Control"] = "no-store"
     return {"field_key": field_key, "items": [option_body(x) for x in rows]}
+
+
+@operational_router.get("/v1/payouts/purpose-options")
+def payout_purpose_choices(
+    response: Response,
+    context: Annotated[tuple[AdminUser, AdminSession, str], Depends(get_admin)],
+    database: Annotated[Session, Depends(db_session)],
+) -> dict:
+    return read_field_options(
+        response, context, database, field_key="payout_purpose", include_inactive=False,
+    )
 
 
 @router.post("/field-options", status_code=201)

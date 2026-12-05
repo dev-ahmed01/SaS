@@ -467,7 +467,7 @@ test("OTP activation POST passes through prospect API gateway instead of a 404",
   expect((await response.json()).detail).toContain("not configured");
 });
 
-test("Same-name prospects require different mobile numbers across registrations and edits",async ({page})=>{
+test("Same-name prospects may share mobile numbers across independent registrations",async ({page})=>{
   const label="Identity QA "+Date.now();
   const first=uniqueProspectMobile(),second=uniqueProspectMobile();
   async function register(mobile){
@@ -477,20 +477,15 @@ test("Same-name prospects require different mobile numbers across registrations 
     await page.getByRole("button",{name:"Add Prospect",exact:true}).click();
     await expect(page).toHaveURL(/\/prospects\/[0-9a-f-]{36}$/);
     await expect(page.getByText("Never paid")).toBeVisible();
+    return page.url();
   }
-  await register(first);
-  await register(second);
-  await page.goto("/prospects/add");
-  await page.getByRole("textbox",{name:/First Name/}).fill("Different Person");
-  await page.getByRole("textbox",{name:"Mobile (WhatsApp)"}).fill(first);
-  await page.getByRole("button",{name:"Add Prospect",exact:true}).click();
-  await expect(page.locator(".prospect-form-panel .form-error")).toContainText(
-    "That mobile number already belongs to a prospect"
-  );
-  await expect(page).toHaveURL(/\/prospects\/add$/);
+  const a=await register(first);
+  const b=await register(second);
+  const c=await register(first);
+  expect(new Set([a,b,c]).size).toBe(3);
   await page.goto("/prospects");
   await page.getByRole("textbox",{name:"Search prospects"}).fill(label);
-  await expect(page.getByRole("row").filter({hasText:label})).toHaveCount(2);
+  await expect(page.getByRole("row").filter({hasText:label})).toHaveCount(3);
 });
 
 test("Admin can permanently delete an unused prospect with confirmation",async ({page})=>{
@@ -874,6 +869,29 @@ test("Sponsorship dropdown enforces ₹250 multiples and supports custom quantit
   await expect(page.locator(".prospect-field-row .field-label").filter({hasText:"(optional)"})).toHaveCount(0);
 });
 
+// Locate a sponsor across ledger pages rather than assuming a test fixture
+// always sorts into the first 20 records of the shared browser-test database.
+async function findLedgerSponsor(page,name){
+  const ledger=page.getByRole("region",{name:"Monthly sponsorship ledger"});
+  const row=ledger.getByRole("row",{name:new RegExp(name)});
+  const next=ledger.getByRole("button",{name:"Next",exact:true});
+  await expect(ledger.getByText(/Showing .* sponsors/)).toBeVisible();
+  for(let i=0;i<100;i++){
+    if(await row.count())return row;
+    if(await next.isDisabled())break;
+    const response=page.waitForResponse(r=>r.url().includes("/api/admin/accounting/overview?")&&r.ok());
+    await next.click();
+    const data=await (await response).json();
+    await expect(ledger.getByText(new RegExp("Showing "+(20*(i+1)+1)+"–"))).toBeVisible();
+    if(data.items.length){
+      await expect(ledger.getByRole("row").nth(1).getByRole("cell").first())
+        .toContainText(data.items[0].name);
+    }
+  }
+  await expect(row).toBeVisible();
+  return row;
+}
+
 test("Admin records a manual contribution without claiming WhatsApp delivery",async ({page})=>{
   const id=String(Date.now()%1000000).padStart(6,"0");
   const name="Manual Pay Sponsor "+id;
@@ -906,7 +924,7 @@ test("Admin records a manual contribution without claiming WhatsApp delivery",as
   await expect(page.getByRole("region",{name:"Recent manual collections"})).toHaveCount(0);
   await page.goto("/collections/all");
   await expect(page.getByRole("heading",{name:"Monthly sponsorship ledger"})).toBeVisible();
-  const row=page.getByRole("region",{name:"Monthly sponsorship ledger"}).getByRole("row",{name:new RegExp(name)});
+  const row=await findLedgerSponsor(page,name);
   await expect(row).toBeVisible();
   await expect(row.getByText("Active",{exact:true})).toBeVisible();
   await expect(row.getByText("Yes",{exact:true})).toBeVisible();

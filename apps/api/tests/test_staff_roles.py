@@ -58,6 +58,11 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
         assert result.status_code==201,result.text
         assert result.json()["role"]==role
     assert len(client.get("/v1/auth/users").json())==5
+    prospect=client.post("/v1/prospects",headers=owner,json={
+        "full_name":"Synthetic Finance Read Only","mobile_number":"+919876543210",
+    })
+    assert prospect.status_code==201,prospect.text
+    person_id=prospect.json()["id"]
     assert client.post("/v1/auth/users",headers=owner,json={
         "email":"crm@foundation.org",
         "password":"synthetic-staff-password-123","role":"crm",
@@ -71,17 +76,28 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
         assert client.get("/v1/auth/users").status_code==403
         assert client.get("/v1/settings").status_code==403
         assert client.patch("/v1/settings",headers=csrf,json={}).status_code==403
-        defaults=client.get("/v1/settings/sponsorship-defaults")
+        assert client.get("/v1/settings/sponsorship-defaults").status_code==403
+        defaults=client.get("/v1/prospects/sponsorship-defaults")
         assert defaults.status_code==(200 if role=="crm" else 403)
         if role=="crm":
             assert defaults.json()=={"default_contribution_paise":50000}
         expected = 200 if role in ("finance", "viewer") else 403
-        assert client.get("/v1/settings/field-options").status_code == expected
+        assert client.get("/v1/settings/field-options").status_code == 403
+        assert client.get("/v1/payouts/purpose-options").status_code == expected
         if role=="crm":
             assert client.post("/v1/payouts/quick",headers=csrf,json={}).status_code==403
             assert client.post("/v1/communication/campaigns",headers=csrf,json={}).status_code==403
         elif role=="finance":
             assert client.post("/v1/prospects",headers=csrf,json={}).status_code==403
+            url="/v1/prospects/"+person_id
+            assert client.get(url).status_code==200
+            assert client.get(url+"/activity").status_code==200
+            assert client.patch(url,headers=csrf,json={"version":1,"full_name":"Changed"}).status_code==403
+            assert client.delete(url,headers={**csrf,"If-Match":"1"}).status_code==403
+            for endpoint in ("followups","stage","permanent-delete","otp/request","restore"):
+                assert client.post(url+"/"+endpoint,headers=csrf,json={}).status_code==403
+            assert client.post("/v1/prospects/bulk",headers=csrf,json={}).status_code==403
+            assert client.post("/v1/prospect-stages",headers=csrf,json={}).status_code==403
             assert client.post("/v1/communication/campaigns",headers=csrf,json={}).status_code==403
         elif role=="messaging":
             assert client.post("/v1/collections",headers=csrf,json={}).status_code==403

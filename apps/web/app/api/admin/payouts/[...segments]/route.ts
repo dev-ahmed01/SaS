@@ -9,6 +9,9 @@ const headersOut = {
 };
 
 function allow(segments: string[], method: string): string | null {
+  if (segments.length === 1 && segments[0] === "purpose-options" && method === "GET") {
+    return "/purpose-options";
+  }
   if (segments.length === 1 && segments[0] === "quick" && method === "POST") {
     return "/quick";
   }

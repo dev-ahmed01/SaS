@@ -18,8 +18,10 @@ export default async function ModuleRoute({params}:{params:Promise<{module:strin
   const target=view?.[0]??(module==="communication"?"compose":
     ["prospects","promoters"].includes(module)?"all":"add");
   if(!valid[module]?.includes(target) || (view && view.length!==1))notFound();
-  await requireAdminSession(module==="settings");
+  const role=await requireAdminSession(module==="settings");
+  const prospectReadOnly=role!=="owner"&&role!=="crm";
+  if(module==="prospects"&&prospectReadOnly&&["add","stages"].includes(target)) redirect("/prospects");
   if(module==="reminders") redirect("/communication");
   if(module==="communication"&&target==="automations") redirect("/communication/templates");
-  return <ModuleWorkspace module={module} view={target}/>;
+  return <ModuleWorkspace module={module} view={target} prospectReadOnly={prospectReadOnly}/>;
 }

@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { backendOrigin } from "./admin-backend";
 
 /** Every module view is server-gated. Merely possessing a cookie does not grant access. */
-export async function requireAdminSession(adminOnly = false): Promise<void> {
+export async function requireAdminSession(adminOnly = false): Promise<string> {
   const token = (await cookies()).get("sas_session")?.value;
   const backend = backendOrigin();
   if (!token || !backend) redirect("/login");
@@ -17,10 +17,11 @@ export async function requireAdminSession(adminOnly = false): Promise<void> {
       signal: AbortSignal.timeout(4000),
     });
     authenticated = response.ok;
-    if (authenticated && adminOnly) role = (await response.json()).role;
+    if (authenticated) role = (await response.json()).role;
   } catch {
     authenticated = false;
   }
   if (!authenticated) redirect("/login");
   if (adminOnly && role !== "owner") redirect("/dashboard");
+  return role ?? "viewer";
 }
