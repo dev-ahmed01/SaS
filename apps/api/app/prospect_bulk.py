@@ -147,13 +147,6 @@ def import_prospects(
         )
 
     ids = [uuid.uuid5(payload.batch_id, str(index)) for index in range(len(payload.rows))]
-    phones = [item.mobile_number for item in payload.rows]
-    duplicates = {
-        row.mobile_number: row for row in db.scalars(select(Prospect).where(
-            Prospect.organization_id == admin.organization_id,
-            Prospect.mobile_number.in_(phones),
-        )).all()
-    }
     previous = {
         row.registration_request_id: row for row in db.scalars(select(Prospect).where(
             Prospect.organization_id == admin.organization_id,
@@ -179,21 +172,17 @@ def import_prospects(
     ):
         raise HTTPException(status_code=409, detail="Promoter selection changed. Preview again.")
     chosen: dict[int, Promoter] = {}
-    seen: set[str] = set()
     results: list[BulkRowResult] = []
     for index, row in enumerate(payload.rows):
         status, detail = "ready", None
         original = previous.get(ids[index])
-        if row.mobile_number in seen:
-            status, detail = "blocked", "Repeated mobile number in this CSV"
-        elif original is not None:
+        # Each row is a separate agreement, even when its contact is shared.
+        if original is not None:
             if (original.registration_payload_hash == _row_hash(row)
                     and original.mobile_number == row.mobile_number):
                 status, detail = "already_imported", "Already imported in this batch"
             else:
                 status, detail = "blocked", "Batch ID was already used for different data"
-        elif row.mobile_number in duplicates:
-            status, detail = "blocked", "Mobile already registered (including archived)"
         if status == "ready" and row.first_name is not None:
             expected_name = " ".join(filter(None, (row.first_name, row.last_name)))
             if len(row.first_name) < 2 or expected_name != row.full_name:
@@ -220,7 +209,6 @@ def import_prospects(
             promoter_id=chosen[index].id if index in chosen else None,
             promoter_name=chosen[index].full_name if index in chosen else row.promoter,
         ))
-        seen.add(row.mobile_number)
 
     blocked = sum(item.status == "blocked" for item in results)
     ready = sum(item.status == "ready" for item in results)

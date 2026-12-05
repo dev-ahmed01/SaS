@@ -1486,19 +1486,23 @@ test("Prospect bulk import previews before atomically saving two unique contacts
   await expect(page.getByRole("row").filter({hasText:p2})).toBeVisible();
 });
 
-test("Prospect bulk import blocks duplicate mobile before saving",async ({page})=>{
+test("Prospect bulk import saves independent sponsorships sharing a mobile",async ({page})=>{
   const number="+9192"+Date.now().toString().slice(-8);
   await page.goto("/prospects/bulk");
   const csv=["Name,Mobile,City,Email,Sponsorship INR,Start Month",
-    `First Person,${number},Bengaluru,,250,`,
-    `Second Person,${number},Mysuru,,250,`,
+    `Shared Sponsor,${number},Bengaluru,,250,`,
+    `Shared Sponsor,${number},Mysuru,,750,`,
   ].join("\n");
   await page.getByLabel("Prospect CSV file").setInputFiles({
     name:"synthetic-duplicate.csv",mimeType:"text/csv",buffer:Buffer.from(csv),
   });
   await page.getByRole("button",{name:"Preview import"}).click();
-  await expect(page.getByText("Repeated mobile number in this CSV")).toBeVisible();
-  await expect(page.getByRole("button",{name:/Confirm & add/})).toBeDisabled();
+  await expect(page.getByRole("button",{name:"Confirm & add 2 prospects"})).toBeEnabled();
+  await page.getByRole("button",{name:"Confirm & add 2 prospects"}).click();
+  await expect(page.getByRole("heading",{name:"Import results"})).toBeVisible();
+  const added=page.getByRole("link",{name:"Added"});
+  await expect(added).toHaveCount(2);
+  expect(await added.nth(0).getAttribute("href")).not.toBe(await added.nth(1).getAttribute("href"));
 });
 
 

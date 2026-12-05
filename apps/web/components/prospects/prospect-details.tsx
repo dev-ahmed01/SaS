@@ -170,6 +170,7 @@ export function ProspectDetails({id}:{id:string}){
             onCancel={()=>setEditing(false)} onSaved={()=>{setEditing(false);refresh();}}/>:
             <div className="crm-overview-grid">
               <Tile label="Full name">{record.full_name}</Tile>
+              <Tile label="Record reference">{record.id.slice(0,8)}</Tile>
               <Tile label="Mobile (WhatsApp)">{record.mobile_number}</Tile>
               <Tile label="Email">{record.email||"—"}</Tile>
               <Tile label="City">{record.area_city||"—"}</Tile>

@@ -306,9 +306,10 @@ def test_promoter_can_register_as_prospect_and_assign_themselves(system):
     with Session(engine) as db:
         assert db.scalar(select(func.count()).select_from(Promoter)) == 1
         assert db.scalar(select(func.count()).select_from(PromoterAssignment)) == 1
-    # Duplicates within a single role are still blocked.
+    # Shared mobile numbers are allowed for independent prospect agreements.
     same_again = client.post("/v1/prospects", headers=csrf, json={
         "full_name": "Same phone, different prospect",
         "mobile_number": promoter["mobile_number"], "area_city": "Bengaluru",
     })
-    assert same_again.status_code == 409
+    assert same_again.status_code == 201, same_again.text
+    assert same_again.json()["id"] != prospect["id"]

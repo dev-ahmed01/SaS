@@ -106,8 +106,8 @@ def test_postgres_rejects_invalid_reminder_day() -> None:
     engine.dispose()
 
 
-def test_postgres_enforces_unique_prospect_phone_per_org_not_name() -> None:
-    """PostgreSQL must reject concurrent same-number writes; names may repeat."""
+def test_postgres_accepts_shared_prospect_phone_and_preserves_request_uniqueness() -> None:
+    """Separate agreements may share a mobile; replays remain constrained."""
     engine = create_engine(os.environ["DATABASE_URL"], pool_pre_ping=True)
     with Session(engine) as db:
         org_a = Organization(name=f"Unique prospect A {uuid.uuid4()}")
@@ -127,6 +127,17 @@ def test_postgres_enforces_unique_prospect_phone_per_org_not_name() -> None:
         db.add(candidate(org_b.id, "Different Org", "+918155550001"))
         db.flush()
         db.add(candidate(org_a.id, "Different Name", "+918155550001"))
+        db.flush()
+        rows = db.scalars(select(Prospect).where(
+            Prospect.organization_id == org_a.id,
+            Prospect.mobile_number == "+918155550001",
+        )).all()
+        assert len(rows) == 2 and rows[0].id != rows[1].id
+        key = uuid.uuid4()
+        one = candidate(org_a.id, "Replay A", "+918155550001")
+        two = candidate(org_a.id, "Replay B", "+918155550001")
+        one.registration_request_id = two.registration_request_id = key
+        db.add_all([one, two])
         with pytest.raises(IntegrityError):
             db.flush()
         db.rollback()

@@ -76,7 +76,7 @@ def test_repair_refuses_any_unexpected_links(links, assignments):
         validate_links(links, assignments)
 
 
-def test_db_unique_constraint_and_api_block_duplicate_and_archived_phones(system):
+def test_shared_and_archived_phones_do_not_block_new_agreements(system):
     client, _ = system
     csrf = login(client)
     first = client.post("/v1/prospects", json={
@@ -87,7 +87,8 @@ def test_db_unique_constraint_and_api_block_duplicate_and_archived_phones(system
         "full_name": "Completely Different Name",
         "mobile_number": "+91 9000000001",
     }, headers=csrf)
-    assert duplicate.status_code == 409, duplicate.text
+    assert duplicate.status_code == 201, duplicate.text
+    assert duplicate.json()["id"] != first.json()["id"]
     archived = client.delete(
         "/v1/prospects/" + first.json()["id"],
         headers={**csrf, "If-Match": "1"},
@@ -96,7 +97,8 @@ def test_db_unique_constraint_and_api_block_duplicate_and_archived_phones(system
     repeat = client.post("/v1/prospects", json={
         "full_name": "Another Name", "mobile_number": "+919000000001",
     }, headers=csrf)
-    assert repeat.status_code == 409, repeat.text
+    assert repeat.status_code == 201, repeat.text
+    assert repeat.json()["id"] not in (first.json()["id"], duplicate.json()["id"])
 
 
 def test_development_readiness_rejects_old_schema(monkeypatch):

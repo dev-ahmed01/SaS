@@ -4,7 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { todayISTISO } from "../../lib/crm-dates";
 
 type Prospect={id:string;full_name:string;mobile_number:string;monthly_contribution_paise:number;
-  lifecycle_status:string;crm_stage:"active"|"inactive";whatsapp_opt_in:boolean};
+  lifecycle_status:string;crm_stage:"active"|"inactive";whatsapp_opt_in:boolean;
+  start_month:string|null};
 type Entry={id:string;sponsor_name:string;amount_paise:number;received_on:string;
   period_month:string;reference_mask:string;message_status:string;payment_method:string};
 type Page={items:Entry[];total:number};
@@ -132,11 +133,13 @@ export function ManualCollections(){
                 onChange={e=>{setSearch(e.target.value);setSelected(null);setRupees("");setCustomAmount(false);update();}}/>
             </label>
             {selected&&<p className="manual-selected">Selected: {selected.full_name} · {selected.mobile_number}
+              · {amount(selected.monthly_contribution_paise)}/month · Ref {selected.id.slice(0,8)}
               · {selected.whatsapp_opt_in?"WhatsApp consent recorded":"No WhatsApp consent"}</p>}
             {!selected&&results.length>0&&<div className="manual-search-results" aria-label="Matching prospects">
               {results.map(candidate=><button type="button" key={candidate.id}
                 role="option" aria-selected={false} disabled={candidate.crm_stage!=="active"} onClick={()=>select(candidate)}>
                 <strong>{candidate.full_name}</strong><span>{candidate.mobile_number} · {candidate.crm_stage==="active"?"Active":"Inactive — cannot record collection"}</span>
+                <span>{amount(candidate.monthly_contribution_paise)}/month · {candidate.start_month?.slice(0,7)??"No start month"} · Ref {candidate.id.slice(0,8)}</span>
               </button>)}
             </div>}
             {!selected&&search.trim().length>=2&&lookupState==="missing"&&<p className="form-error" role="status">

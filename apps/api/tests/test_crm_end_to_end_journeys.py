@@ -38,7 +38,7 @@ def _activate(client, csrf, person):
     return result.json()
 
 
-def test_same_name_different_numbers_allowed_duplicate_number_denied(api):
+def test_same_name_and_shared_mobile_create_independent_sponsorships(api):
     client, csrf, engine = api
     first = _create(client, csrf, phone="+918701001111")
     second = _create(client, csrf, phone="+918701001112")
@@ -46,37 +46,40 @@ def test_same_name_different_numbers_allowed_duplicate_number_denied(api):
     a, b = first.json(), second.json()
     assert a["id"] != b["id"] and a["full_name"] == b["full_name"]
     assert a["pipeline_stage_name"] == b["pipeline_stage_name"] == "New Inquiry"
-    assert a["crm_stage"] == b["crm_stage"] == "inactive"
-    assert a["lifecycle_status"] == b["lifecycle_status"] == "new"
-    duplicate = _create(client, csrf, name="Different Name", phone="+91 87010-01111")
-    assert duplicate.status_code == 409 and "Mobile number" in duplicate.text
-    assert a["id"] not in duplicate.text
+    shared = _create(client, csrf, phone="+91 87010-01111", monthly_contribution_paise=75000)
+    assert shared.status_code == 201, shared.text
+    c = shared.json()
+    assert c["id"] not in (a["id"], b["id"])
+    assert c["mobile_number"] == a["mobile_number"]
+    assert c["full_name"] == a["full_name"]
+    assert c["monthly_contribution_paise"] == 75000
     update = client.patch("/v1/prospects/"+b["id"], headers=csrf, json={
         "version": b["version"], "mobile_number": a["mobile_number"],
     })
-    assert update.status_code == 409 and "Mobile number" in update.text
-    assert client.get("/v1/prospects/"+b["id"]).json()["mobile_number"] == b["mobile_number"]
-    assert client.get("/v1/prospects").json()["total"] == 2
+    assert update.status_code == 200, update.text
+    assert update.json()["mobile_number"] == a["mobile_number"]
+    assert client.get("/v1/prospects").json()["total"] == 3
     with Session(engine) as db:
-        assert db.scalar(select(func.count(Prospect.id))) == 2
+        assert db.scalar(select(func.count(Prospect.id))) == 3
 
 
-def test_same_mobile_remains_reserved_after_archive_and_restore(api):
+def test_shared_mobile_allowed_alongside_archived_and_restored_records(api):
     client, csrf, _ = api
     original = _create(client, csrf, phone="+918701001113").json()
     uri = "/v1/prospects/"+original["id"]
     archived = client.delete(uri, headers={**csrf, "If-Match": str(original["version"])})
     assert archived.status_code == 204
-    assert _create(client, csrf, phone="+918701001113").status_code == 409
-    assert client.get("/v1/prospects?include_archived=true").json()["total"] == 1
+    assert _create(client, csrf, phone="+918701001113").status_code == 201
+    assert client.get("/v1/prospects?include_archived=true").json()["total"] == 2
     restored = client.post(uri+"/restore", headers={
         **csrf, "If-Match": str(original["version"]+1),
     })
     assert restored.status_code == 200 and restored.json()["archived_at"] is None
-    assert _create(client, csrf, phone="+918701001113").status_code == 409
+    assert _create(client, csrf, phone="+918701001113").status_code == 201
+    assert client.get("/v1/prospects").json()["total"] == 3
 
 
-def test_registration_replay_and_update_version_protect_same_mobile(api):
+def test_registration_replay_and_update_version_with_shared_mobile(api):
     client, csrf, engine = api
     key = str(uuid.uuid4())
     original = _create(client, csrf, phone="+918701001114", request_id=key)
@@ -96,9 +99,48 @@ def test_registration_replay_and_update_version_protect_same_mobile(api):
         json={"version":1,"mobile_number":"+918701001117"},
     )
     assert stale.status_code == 409
-    assert _create(client, csrf, phone="+918701001116").status_code == 409
+    assert _create(client, csrf, phone="+918701001116").status_code == 201
     with Session(engine) as db:
-        assert db.scalar(select(func.count(Prospect.id))) == 1
+        assert db.scalar(select(func.count(Prospect.id))) == 2
+
+
+def test_shared_mobile_collections_are_separate_and_receipts_stay_unique(api):
+    client, csrf, engine = api
+    a = _create(client, csrf, phone="+918701001118", monthly_contribution_paise=25000)
+    b = _create(client, csrf, phone="+918701001118", monthly_contribution_paise=75000)
+    assert a.status_code == b.status_code == 201
+    first = _activate(client, csrf, a.json())
+    second = _activate(client, csrf, b.json())
+    assert first["id"] != second["id"]
+    base = {
+        "period_month": month_start(ist_today()).isoformat(),
+        "received_on": ist_today().isoformat(),
+        "payment_method": "upi",
+        "funds_confirmed": True,
+    }
+    p1 = {**base, "request_id": str(uuid.uuid4()), "prospect_id": first["id"],
+          "amount_paise": 25000, "receipt_reference": "SHARED-MOBILE-001"}
+    p2 = {**base, "request_id": str(uuid.uuid4()), "prospect_id": second["id"],
+          "amount_paise": 75000, "receipt_reference": "SHARED-MOBILE-002"}
+    for payload in (p1, p2):
+        recorded = client.post("/v1/collections", headers=csrf, json=payload)
+        assert recorded.status_code == 201, recorded.text
+        assert recorded.json()["prospect_id"] == payload["prospect_id"]
+    replay = client.post("/v1/collections", headers=csrf, json=p1)
+    assert replay.status_code == 200
+    reused = client.post("/v1/collections", headers=csrf, json={
+        **p2, "request_id": str(uuid.uuid4()), "receipt_reference": p1["receipt_reference"],
+    })
+    assert reused.status_code == 409
+    with Session(engine) as db:
+        tenant = db.get(Prospect, uuid.UUID(first["id"])).organization_id
+        assert sum(c.amount_paise for c in effective_credits(
+            db, tenant, sponsor_id=uuid.UUID(first["id"]),
+        )) == 25000
+        assert sum(c.amount_paise for c in effective_credits(
+            db, tenant, sponsor_id=uuid.UUID(second["id"]),
+        )) == 75000
+        assert db.scalar(select(func.count(ManualCollection.id))) == 2
 
 
 @pytest.mark.parametrize("phone", [

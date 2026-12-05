@@ -129,7 +129,7 @@ export function ProspectBulkImport(){
         Use sponsorship in rupees, Start Month as YYYY-MM or e.g. Nov-26, and an exact active promoter name (optional).</p>
     </div>
     <p className="panel-description">
-      Names may repeat, but mobile numbers must be unique. Blank sponsorship amounts use the CRM
+      Names and mobile numbers may repeat for separate sponsorships. Blank sponsorship amounts use the CRM
       default. All new records start Inactive; no WhatsApp messages are sent.</p>
     {fileName&&<p className="crm-muted">{fileName} · {rows.length} rows
       {changed?" · not yet saved":""}</p>}

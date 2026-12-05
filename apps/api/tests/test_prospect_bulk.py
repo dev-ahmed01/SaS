@@ -67,47 +67,51 @@ def test_preview_does_not_write_and_commit_is_atomic_and_idempotent(system):
     assert client.get("/v1/prospects").json()["total"] == 2
 
 
-def test_duplicate_numbers_block_entire_batch_without_partial_writes(system):
+def test_shared_numbers_import_as_distinct_rows_and_existing_numbers_are_allowed(system):
     client, engine = system
     csrf = login(client)
     path = "/v1/prospects/bulk"
     source = payload(rows=[
-        {"full_name": "First person", "mobile_number": "+919876540010"},
-        {"full_name": "Same phone", "mobile_number": "+919876540010"},
+        {"full_name": "Same Person", "mobile_number": "+919876540010",
+         "monthly_contribution_paise": 25000},
+        {"full_name": "Same Person", "mobile_number": "+919876540010",
+         "monthly_contribution_paise": 75000},
     ])
     preview = client.post(path, headers=csrf, json=source).json()
-    assert preview["ready"] == 1 and preview["blocked"] == 1
-    refused = client.post(path, headers=csrf, json={
+    assert preview["ready"] == 2 and preview["blocked"] == 0
+    with Session(engine) as db:
+        assert db.scalar(select(func.count()).select_from(Prospect)) == 0
+    approved = {
         **source, "commit": True,
         "expected_month": preview["default_start_month"],
         "expected_default_amount_paise": preview["default_amount_paise"],
-    })
-    assert refused.status_code == 409, refused.text
-    assert refused.json()["detail"]["rows"][1]["status"] == "blocked"
-    with Session(engine) as db:
-        assert db.scalar(select(func.count()).select_from(Prospect)) == 0
+    }
+    saved = client.post(path, headers=csrf, json=approved)
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["added"] == 2
+    assert len({row["prospect_id"] for row in saved.json()["rows"]}) == 2
+    replay = client.post(path, headers=csrf, json=approved)
+    assert replay.status_code == 200, replay.text
+    assert replay.json()["already_imported"] == 2
+    assert replay.json()["added"] == 0
 
-    clean = payload(rows=[
-        {"full_name": "Registered person", "mobile_number": "+919876540012"},
+    later = payload(rows=[
+        {"full_name": "Same Person", "mobile_number": "+919876540010",
+         "monthly_contribution_paise": 50000},
     ])
-    first = client.post(path, headers=csrf, json=clean).json()
-    success = client.post(path, headers=csrf, json={
-        **clean, "commit": True, "expected_month": first["default_start_month"],
-        "expected_default_amount_paise": first["default_amount_paise"],
-    })
-    assert success.status_code == 200, success.text
-    conflict = payload(rows=[
-        {"full_name": "New name", "mobile_number": "+919876540013"},
-        {"full_name": "Existing phone", "mobile_number": "+919876540012"},
-    ])
-    pre = client.post(path, headers=csrf, json=conflict).json()
-    assert pre["blocked"] == 1
-    rejected = client.post(path, headers=csrf, json={
-        **conflict, "commit": True, "expected_month": pre["default_start_month"],
+    pre = client.post(path, headers=csrf, json=later).json()
+    assert pre["ready"] == 1 and pre["blocked"] == 0
+    result = client.post(path, headers=csrf, json={
+        **later, "commit": True, "expected_month": pre["default_start_month"],
         "expected_default_amount_paise": pre["default_amount_paise"],
     })
-    assert rejected.status_code == 409
-    assert client.get("/v1/prospects").json()["total"] == 1
+    assert result.status_code == 200, result.text
+    with Session(engine) as db:
+        people = db.scalars(select(Prospect)).all()
+        assert len(people) == 3
+        assert {p.mobile_number for p in people} == {"+919876540010"}
+        assert {p.monthly_contribution_paise for p in people} == {25000, 50000, 75000}
+        assert db.scalar(select(func.count()).select_from(SponsorshipRate)) == 3
 
 
 def test_import_rejects_unsafe_fields_invalid_sponsorship_and_stale_confirmation(system):
