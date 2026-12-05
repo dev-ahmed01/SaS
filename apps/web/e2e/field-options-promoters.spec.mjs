@@ -40,7 +40,7 @@ test("Finance can view prospects but not modify them or access Settings",async({
   await page.getByRole("textbox",{name:"Email address"}).fill(email);
   await page.getByLabel("Password",{exact:true}).fill(password);
   await page.getByRole("button",{name:"Sign In"}).click();
-  await expect(page).toHaveURL(/\\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto("/prospects");
   await expect(page.getByRole("heading",{name:"All Prospects"})).toBeVisible();
   await expect(page.getByRole("link",{name:"Add Prospects",exact:true})).toHaveCount(0);
@@ -49,7 +49,7 @@ test("Finance can view prospects but not modify them or access Settings",async({
   await expect(page.getByRole("link",{name:"Stages",exact:true})).toHaveCount(0);
   for(const path of ["add","bulk","stages"]){
     await page.goto("/prospects/"+path);
-    await expect(page).toHaveURL(/\\/prospects$/);
+    await expect(page).toHaveURL(/\/prospects$/);
   }
   await page.goto("/prospects/"+id);
   await expect(page.getByRole("heading",{name:"Read Only Sponsor"})).toBeVisible();
@@ -57,7 +57,7 @@ test("Finance can view prospects but not modify them or access Settings",async({
     await expect(page.getByRole("button",{name,exact:true})).toHaveCount(0);
   }
   await page.goto("/settings");
-  await expect(page).toHaveURL(/\\/dashboard$/);
+  await expect(page).toHaveURL(/\/dashboard$/);
   expect((await page.request.get("/api/admin/settings")).status()).toBe(403);
   expect((await page.request.get("/api/admin/settings/field-options")).status()).toBe(403);
   expect((await page.request.get("/api/admin/payouts/purpose-options")).status()).toBe(200);
