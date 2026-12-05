@@ -59,6 +59,7 @@ class AdminUser(Base):
         String(16), nullable=False, default="owner", server_default="owner",
     )
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

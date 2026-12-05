@@ -50,7 +50,7 @@ export function TeamAccess({csrf}:{csrf:string}){
   },[]);
   async function create(event:FormEvent<HTMLFormElement>){
     event.preventDefault();
-    if(saving||password.length<12||!csrf)return;
+    if(saving||Array.from(password).length<7||!csrf)return;
     setSaving(true);setError("");setNotice("");
     try{
       const res=await fetch("/api/admin/users",{
@@ -78,8 +78,23 @@ export function TeamAccess({csrf}:{csrf:string}){
       if(!res.ok)throw Error(res.status===409
         ?"This change would remove the last active admin, or cannot change your own role."
         :"Staff permissions could not be updated.");
-      await refresh();setNotice("Staff permissions updated. Deactivated accounts lose active sessions.");
+      await refresh();setNotice("Staff permissions updated.");
     }catch(e){setError(e instanceof Error?e.message:"Unable to update staff.");}
+    finally{setBusyId(null);}
+  }
+  async function remove(member:Staff){
+    if(busyId||!csrf||member.email===myEmail||member.role==="owner")return;
+    if(!window.confirm("Permanently delete "+member.email+"? Their access will be removed and they cannot be reactivated."))return;
+    setBusyId(member.id);setError("");setNotice("");
+    try{
+      const res=await fetch("/api/admin/users/"+member.id,{
+        method:"DELETE",credentials:"same-origin",
+        headers:{"X-CSRF-Token":csrf},
+      });
+      if(!res.ok)throw Error(res.status===409?"Admin accounts cannot be deleted.":"Staff account could not be deleted.");
+      setMembers(current=>current.filter(person=>person.id!==member.id));
+      setNotice("Staff account deleted. All active sessions have been revoked.");
+    }catch(e){setError(e instanceof Error?e.message:"Unable to delete staff.");}
     finally{setBusyId(null);}
   }
   return <section className="content-panel team-access" aria-label="Staff access management">
@@ -91,8 +106,8 @@ export function TeamAccess({csrf}:{csrf:string}){
         <label className="field"><span className="field-label">Staff email *</span>
           <input type="email" required maxLength={320} value={email}
             onChange={e=>setEmail(e.target.value)} autoComplete="off"/></label>
-        <label className="field"><span className="field-label">Temporary password (12+ characters) *</span>
-          <input type="password" required minLength={12} maxLength={256}
+        <label className="field"><span className="field-label">Temporary password (7+ characters) *</span>
+          <input type="password" required minLength={7} maxLength={128}
             value={password} onChange={e=>setPassword(e.target.value)} autoComplete="new-password"/></label>
         <label className="field"><span className="field-label">Permission role *</span>
           <select value={role} onChange={e=>setRole(e.target.value as StaffRole)}>
@@ -117,9 +132,9 @@ export function TeamAccess({csrf}:{csrf:string}){
         </select></td>
         <td>{member.is_active?"Active":"Disabled"}</td>
         <td><button type="button" className="btn btn-secondary"
-          disabled={busyId!==null||member.email===myEmail}
-          onClick={()=>void change(member,{is_active:!member.is_active})}>
-          {member.is_active?"Deactivate":"Reactivate"}</button></td>
+          disabled={busyId!==null||member.email===myEmail||member.role==="owner"}
+          onClick={()=>void remove(member)}>
+          {busyId===member.id?"Working…":"Delete"}</button></td>
       </tr>)}</tbody>
     </table></div>}
   </section>;

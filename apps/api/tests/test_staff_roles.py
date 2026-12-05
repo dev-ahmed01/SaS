@@ -102,3 +102,39 @@ def test_owner_provisions_staff_with_scoped_finance_and_campaign_permissions(sys
     assert client.patch("/v1/auth/users/"+str(uuid.uuid4()),headers=owner,json={
         "role":"viewer","is_active":True,
     }).status_code==404
+
+
+def test_staff_deletion_and_seven_character_password(system):
+    client = system
+    owner = login(client, "owner@foundation.org", "synthetic-owner-password-long")
+    data = {"email": "delete@foundation.org", "password": "abcdef", "role": "crm"}
+    assert client.post("/v1/auth/users", headers=owner, json=data).status_code == 422
+    data["password"] = "Abc123!"
+    created = client.post("/v1/auth/users", headers=owner, json=data)
+    assert created.status_code == 201, created.text
+    staff_id = created.json()["id"]
+    url = "/v1/auth/users/" + staff_id
+    staff_csrf = login(client, data["email"], data["password"])
+    staff_cookie = client.cookies.get("sas_session")
+    assert client.delete(url, headers=staff_csrf).status_code == 403
+    owner = login(client, "owner@foundation.org", "synthetic-owner-password-long")
+    owner_id = next(row["id"] for row in client.get("/v1/auth/users").json()
+                    if row["role"] == "owner")
+    assert client.delete("/v1/auth/users/" + owner_id, headers=owner).status_code == 409
+    assert client.delete(url).status_code == 403
+    assert client.delete(url, headers=owner).status_code == 200
+    assert staff_id not in {row["id"] for row in client.get("/v1/auth/users").json()}
+    assert client.delete(url, headers=owner).status_code == 404
+    assert client.patch(url, headers=owner, json={
+        "role": "crm", "is_active": True,
+    }).status_code == 404
+    assert client.get("/v1/auth/session", headers={
+        "Cookie": f"sas_session={staff_cookie}",
+    }).status_code == 401
+    assert client.post("/v1/auth/login", json={
+        "email": data["email"], "password": data["password"],
+    }).status_code == 401
+    owner = login(client, "owner@foundation.org", "synthetic-owner-password-long")
+    recreated = client.post("/v1/auth/users", headers=owner, json=data)
+    assert recreated.status_code == 201, recreated.text
+    assert recreated.json()["id"] != staff_id

@@ -115,7 +115,8 @@ def get_admin(
     if record is None or record.revoked_at is not None or as_utc(record.expires_at) <= utc_now():
         raise HTTPException(status_code=401, detail="Session expired or invalid")
     admin = database.get(AdminUser, record.admin_user_id)
-    if admin is None or not admin.is_active or admin.organization_id != record.organization_id:
+    if (admin is None or not admin.is_active or admin.deleted_at is not None
+            or admin.organization_id != record.organization_id):
         raise HTTPException(status_code=401, detail="Session expired or invalid")
     _require_staff_permission(admin, request)
     return admin, record, raw_token
@@ -191,7 +192,7 @@ def login(
 
     admin = database.scalars(select(AdminUser).where(AdminUser.email == email)).one_or_none()
     verified = verify_password(admin.password_hash if admin else None, payload.password)
-    if not admin or not admin.is_active or not verified:
+    if not admin or not admin.is_active or admin.deleted_at is not None or not verified:
         database.add(
             AdminLoginAttempt(
                 email_hash=email_key, network_hash=ip_key, occurred_at=now
@@ -203,8 +204,7 @@ def login(
     # Rehash safely when the Argon2 parameters are strengthened in later releases.
     from app.security import PASSWORD_HASHER
     if PASSWORD_HASHER.check_needs_rehash(admin.password_hash):
-        from app.security import hash_password
-        admin.password_hash = hash_password(payload.password)
+        admin.password_hash = PASSWORD_HASHER.hash(payload.password)
 
     raw_token = new_session_token()
     database.add(
@@ -251,7 +251,7 @@ Role = Literal["owner", "crm", "finance", "messaging", "viewer"]
 class StaffCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     email: EmailStr
-    password: str = Field(min_length=12, max_length=256)
+    password: str = Field(min_length=7, max_length=128)
     role: Role
 
 
@@ -285,6 +285,7 @@ def list_staff(
         raise HTTPException(status_code=403, detail="Admin permission required")
     rows = database.scalars(select(AdminUser).where(
         AdminUser.organization_id == admin.organization_id,
+        AdminUser.deleted_at.is_(None),
     ).order_by(AdminUser.email).limit(200)).all()
     response.headers["Cache-Control"] = "no-store"
     return [_staff_out(user) for user in rows]
@@ -302,13 +303,14 @@ def add_staff(
         raise HTTPException(status_code=403, detail="Admin permission required")
     count = database.scalar(select(func.count(AdminUser.id)).where(
         AdminUser.organization_id == admin.organization_id,
+        AdminUser.deleted_at.is_(None),
     )) or 0
     if count >= 100:
         raise HTTPException(status_code=409, detail="Staff account limit reached")
     email = payload.email.strip().lower()
     new_user = AdminUser(
         organization_id=admin.organization_id, email=email,
-        password_hash=hash_password(payload.password),
+        password_hash=hash_password(payload.password, minimum_length=7),
         role=payload.role, is_active=True,
     )
     try:
@@ -341,6 +343,7 @@ def update_staff(
     user = database.scalars(select(AdminUser).where(
         AdminUser.id == staff_id,
         AdminUser.organization_id == admin.organization_id,
+        AdminUser.deleted_at.is_(None),
     ).with_for_update()).one_or_none()
     if user is None:
         raise HTTPException(status_code=404, detail="Staff user not found")
@@ -373,6 +376,50 @@ def update_staff(
     database.commit()
     response.headers["Cache-Control"] = "no-store"
     return _staff_out(user)
+
+
+@router.delete("/users/{staff_id}")
+def delete_staff(
+    staff_id: uuid.UUID,
+    response: Response,
+    context: Annotated[tuple[AdminUser, AdminSession, str], Depends(require_csrf)],
+    database: Annotated[Session, Depends(db_session)],
+) -> dict[str, bool]:
+    admin = context[0]
+    if admin.role != "owner":
+        raise HTTPException(status_code=403, detail="Admin permission required")
+    user = database.scalars(select(AdminUser).where(
+        AdminUser.id == staff_id,
+        AdminUser.organization_id == admin.organization_id,
+        AdminUser.deleted_at.is_(None),
+    ).with_for_update()).one_or_none()
+    if user is None:
+        raise HTTPException(status_code=404, detail="Staff user not found")
+    if user.id == admin.id or user.role == "owner":
+        raise HTTPException(status_code=409, detail="Admin accounts cannot be deleted")
+
+    # Keep an irreversible, non-login identity for historical foreign keys.
+    # Release the original email, destroy the old credential, and revoke sessions.
+    before = {"email": user.email, "role": user.role, "is_active": user.is_active}
+    now = utc_now()
+    user.is_active = False
+    user.deleted_at = now
+    user.email = f"deleted-{user.id.hex}@staff.invalid"
+    user.password_hash = hash_password(new_session_token())
+    for session in database.scalars(select(AdminSession).where(
+        AdminSession.admin_user_id == user.id,
+        AdminSession.revoked_at.is_(None),
+    )):
+        session.revoked_at = now
+    database.add(AuditEvent(
+        organization_id=admin.organization_id, actor_admin_id=admin.id,
+        action="admin.staff_deleted", entity_type="admin_user",
+        entity_id=str(user.id), before_data=before,
+        after_data={"deleted": True},
+    ))
+    database.commit()
+    response.headers["Cache-Control"] = "no-store"
+    return {"deleted": True}
 
 
 @router.post("/logout")

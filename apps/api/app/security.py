@@ -28,9 +28,9 @@ def as_utc(value: datetime) -> datetime:
     return value.astimezone(UTC)
 
 
-def hash_password(password: str) -> str:
-    if len(password) < 12 or len(password) > 128:
-        raise ValueError("Admin password must be 12 to 128 characters")
+def hash_password(password: str, *, minimum_length: int = 12) -> str:
+    if len(password) < minimum_length or len(password) > 128:
+        raise ValueError(f"Password must be {minimum_length} to 128 characters")
     return PASSWORD_HASHER.hash(password)
 
 
